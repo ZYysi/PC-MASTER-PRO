@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 APP_NAME = "PC MASTER PRO"
-APP_VERSION = "0.2.0"
+APP_VERSION = "0.3.0"
 GITHUB_REPO = "ZYysi/PC-MASTER-PRO"
 
 def run_command(args, timeout=15):
@@ -31,14 +31,28 @@ def bytes_gb(n):
     return f"{n / (1024**3):.1f} GB"
 
 class Metric(QFrame):
-    def __init__(self, title):
+    def __init__(self, title, icon=""):
         super().__init__()
         self.setObjectName("metric")
         lay = QVBoxLayout(self)
-        self.title = QLabel(title); self.title.setObjectName("muted")
-        self.value = QLabel("--"); self.value.setObjectName("metricValue")
-        self.detail = QLabel(""); self.detail.setObjectName("muted")
-        lay.addWidget(self.title); lay.addWidget(self.value); lay.addWidget(self.detail)
+        lay.setContentsMargins(18, 16, 18, 16)
+        lay.setSpacing(7)
+        self.title = QLabel(f"{icon}  {title}" if icon else title)
+        self.title.setObjectName("muted")
+        self.value = QLabel("--")
+        self.value.setObjectName("metricValue")
+        self.detail = QLabel("")
+        self.detail.setObjectName("muted")
+        self.progress = QProgressBar()
+        self.progress.setObjectName("metricProgress")
+        self.progress.setRange(0, 100)
+        self.progress.setValue(0)
+        self.progress.setTextVisible(False)
+        self.progress.setFixedHeight(6)
+        lay.addWidget(self.title)
+        lay.addWidget(self.value)
+        lay.addWidget(self.progress)
+        lay.addWidget(self.detail)
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -59,29 +73,89 @@ class MainWindow(QMainWindow):
             self.log_view.append(line)
 
     def _build_ui(self):
-        shell = QWidget(); outer = QHBoxLayout(shell); outer.setContentsMargins(0,0,0,0); outer.setSpacing(0)
-        side = QFrame(); side.setObjectName("sidebar"); side.setFixedWidth(220)
-        sl = QVBoxLayout(side); sl.setContentsMargins(18,22,18,18)
-        brand = QLabel("PC MASTER\nPRO"); brand.setObjectName("brand"); sl.addWidget(brand)
-        sl.addSpacing(18)
-        nav = [("Visão geral",0),("Otimização",1),("Internet e rede",2),("Segurança",3),("SCAM GUARD",4),("Registros",5)]
-        for name, idx in nav:
-            b = QPushButton(name); b.setObjectName("nav"); b.setCursor(Qt.PointingHandCursor)
-            b.clicked.connect(lambda checked=False, i=idx: self.pages.setCurrentIndex(i))
+        shell = QWidget()
+        outer = QHBoxLayout(shell)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        side = QFrame()
+        side.setObjectName("sidebar")
+        side.setFixedWidth(238)
+        sl = QVBoxLayout(side)
+        sl.setContentsMargins(18, 24, 18, 20)
+        sl.setSpacing(7)
+
+        brand = QLabel("PC MASTER\nPRO")
+        brand.setObjectName("brand")
+        sl.addWidget(brand)
+        tagline = QLabel("CENTRAL DE CONTROLE")
+        tagline.setObjectName("sideCaption")
+        sl.addWidget(tagline)
+        sl.addSpacing(24)
+
+        self.nav_buttons = []
+        nav = [
+            ("⌂", "Visão geral", 0),
+            ("✦", "Otimização", 1),
+            ("⌁", "Internet e rede", 2),
+            ("盾", "Segurança", 3),
+            ("◈", "SCAM GUARD", 4),
+            ("≡", "Registros", 5),
+            ("⚙", "Configurações", 6),
+            ("ⓘ", "Sobre", 7),
+        ]
+        for symbol, name, idx in nav:
+            b = QPushButton(f"{symbol}    {name}")
+            b.setObjectName("nav")
+            b.setProperty("active", idx == 0)
+            b.setCursor(Qt.PointingHandCursor)
+            b.clicked.connect(lambda checked=False, i=idx: self.select_page(i))
+            self.nav_buttons.append(b)
             sl.addWidget(b)
+
         sl.addStretch()
-        sl.addWidget(QLabel(f"Manutenção segura • v{APP_VERSION}", objectName="muted"))
+        foot = QLabel(f"PC MASTER PRO  •  v{APP_VERSION}\nManutenção inteligente para Windows")
+        foot.setObjectName("sideCaption")
+        foot.setWordWrap(True)
+        sl.addWidget(foot)
         outer.addWidget(side)
-        content = QWidget(); cl = QVBoxLayout(content); cl.setContentsMargins(26,22,26,22)
+
+        content = QWidget()
+        content.setObjectName("contentArea")
+        cl = QVBoxLayout(content)
+        cl.setContentsMargins(30, 24, 30, 24)
+        cl.setSpacing(16)
+
+        top = QHBoxLayout()
+        eyebrow = QLabel("PAINEL DE CONTROLE  /  WINDOWS")
+        eyebrow.setObjectName("eyebrow")
+        top.addWidget(eyebrow)
+        top.addStretch()
+        version = QLabel(f"VERSÃO {APP_VERSION}")
+        version.setObjectName("versionPill")
+        top.addWidget(version)
+        cl.addLayout(top)
+
+        self.pages = QStackedWidget()
+        self.logs = []
         self.pages.addWidget(self.dashboard_page())
         self.pages.addWidget(self.optimization_page())
         self.pages.addWidget(self.network_page())
         self.pages.addWidget(self.security_page())
         self.pages.addWidget(self.scam_page())
         self.pages.addWidget(self.logs_page())
-        cl.addWidget(self.pages)
-        outer.addWidget(content,1)
+        self.pages.addWidget(self.settings_page())
+        self.pages.addWidget(self.about_page())
+        cl.addWidget(self.pages, 1)
+        outer.addWidget(content, 1)
         self.setCentralWidget(shell)
+
+    def select_page(self, index):
+        self.pages.setCurrentIndex(index)
+        for i, button in enumerate(self.nav_buttons):
+            button.setProperty("active", i == index)
+            button.style().unpolish(button)
+            button.style().polish(button)
 
     def heading(self, title, sub):
         w=QWidget(); l=QVBoxLayout(w); l.setContentsMargins(0,0,0,12)
@@ -90,22 +164,63 @@ class MainWindow(QMainWindow):
         l.addWidget(t); l.addWidget(s); return w
 
     def dashboard_page(self):
-        w=QWidget(); l=QVBoxLayout(w)
-        l.addWidget(self.heading("Visão geral", "Resumo do estado atual do computador"))
-        grid=QGridLayout(); grid.setSpacing(12)
-        self.cpu=Metric("PROCESSADOR"); self.ram=Metric("MEMÓRIA RAM")
-        self.disk=Metric("ARMAZENAMENTO"); self.uptime=Metric("TEMPO LIGADO")
-        for i,m in enumerate([self.cpu,self.ram,self.disk,self.uptime]): grid.addWidget(m,i//2,i%2)
+        w = QWidget()
+        l = QVBoxLayout(w)
+        l.setContentsMargins(0, 8, 0, 0)
+        l.setSpacing(16)
+        l.addWidget(self.heading("Visão geral", "Acompanhe a saúde e os recursos do seu computador."))
+
+        hero = QFrame()
+        hero.setObjectName("hero")
+        hl = QHBoxLayout(hero)
+        hl.setContentsMargins(22, 18, 22, 18)
+        left = QVBoxLayout()
+        welcome = QLabel("SEU COMPUTADOR, SOB CONTROLE")
+        welcome.setObjectName("eyebrow")
+        title = QLabel("Tudo funcionando em sintonia.")
+        title.setObjectName("heroTitle")
+        desc = QLabel("Monitore os principais recursos e acesse as ferramentas de manutenção.")
+        desc.setObjectName("muted")
+        desc.setWordWrap(True)
+        left.addWidget(welcome)
+        left.addWidget(title)
+        left.addWidget(desc)
+        hl.addLayout(left, 1)
+        l.addWidget(hero)
+
+        grid = QGridLayout()
+        grid.setSpacing(14)
+        self.cpu = Metric("PROCESSADOR", "◉")
+        self.ram = Metric("MEMÓRIA RAM", "▤")
+        self.disk = Metric("ARMAZENAMENTO", "▱")
+        self.uptime = Metric("TEMPO LIGADO", "◷")
+        for i, metric in enumerate([self.cpu, self.ram, self.disk, self.uptime]):
+            grid.addWidget(metric, i // 2, i % 2)
         l.addLayout(grid)
-        self.health=QLabel("Monitoramento ativo"); self.health.setObjectName("status")
+
+        self.health = QLabel("●  Monitoramento ativo")
+        self.health.setObjectName("status")
         l.addWidget(self.health)
-        btn=QPushButton("ANALISAR MEU PC"); btn.setObjectName("primary"); btn.clicked.connect(self.analyze)
-        l.addWidget(btn)
-        update_btn=QPushButton("VERIFICAR ATUALIZAÇÕES")
+
+        actions = QHBoxLayout()
+        actions.setSpacing(12)
+        btn = QPushButton("▶   ANALISAR MEU PC")
+        btn.setObjectName("primary")
+        btn.setCursor(Qt.PointingHandCursor)
+        btn.clicked.connect(self.analyze)
+        actions.addWidget(btn)
+        update_btn = QPushButton("↻   VERIFICAR ATUALIZAÇÕES")
+        update_btn.setObjectName("secondary")
+        update_btn.setCursor(Qt.PointingHandCursor)
         update_btn.clicked.connect(self.check_updates)
-        l.addWidget(update_btn)
-        note=QLabel("A análise é somente de leitura. Nenhuma alteração ou exclusão será feita sem sua confirmação.")
-        note.setWordWrap(True); note.setObjectName("muted"); l.addWidget(note); l.addStretch()
+        actions.addWidget(update_btn)
+        l.addLayout(actions)
+
+        note = QLabel("A análise é somente de leitura. Nenhuma alteração ou exclusão será feita sem sua confirmação.")
+        note.setWordWrap(True)
+        note.setObjectName("muted")
+        l.addWidget(note)
+        l.addStretch()
         return w
 
     def optimization_page(self):
@@ -156,17 +271,70 @@ class MainWindow(QMainWindow):
         self.log_view=QTextEdit(); self.log_view.setReadOnly(True); l.addWidget(self.log_view)
         return w
 
+    def settings_page(self):
+        w = QWidget()
+        l = QVBoxLayout(w)
+        l.addWidget(self.heading("Configurações", "Informações e preferências do aplicativo."))
+        card = QFrame()
+        card.setObjectName("panel")
+        box = QVBoxLayout(card)
+        box.setContentsMargins(20, 18, 20, 18)
+        title = QLabel("Atualizações")
+        title.setObjectName("sectionTitle")
+        box.addWidget(title)
+        box.addWidget(QLabel("Mantenha o PC MASTER PRO atualizado para receber melhorias e correções."))
+        update = QPushButton("↻   Verificar atualizações")
+        update.setObjectName("primary")
+        update.clicked.connect(self.check_updates)
+        box.addWidget(update)
+        l.addWidget(card)
+        info = QFrame()
+        info.setObjectName("panel")
+        il = QVBoxLayout(info)
+        il.setContentsMargins(20, 18, 20, 18)
+        il.addWidget(QLabel("Informações da versão", objectName="sectionTitle"))
+        il.addWidget(QLabel(f"Versão instalada: {APP_VERSION}"))
+        il.addWidget(QLabel("Sistema: Windows 10 / Windows 11"))
+        l.addWidget(info)
+        l.addStretch()
+        return w
+
+    def about_page(self):
+        w = QWidget()
+        l = QVBoxLayout(w)
+        l.addWidget(self.heading("Sobre o PC MASTER PRO", "Uma central simples para manutenção e diagnóstico do Windows."))
+        card = QFrame()
+        card.setObjectName("panel")
+        box = QVBoxLayout(card)
+        box.setContentsMargins(24, 22, 24, 22)
+        logo = QLabel("PC MASTER PRO")
+        logo.setObjectName("brand")
+        box.addWidget(logo)
+        box.addWidget(QLabel(f"Versão {APP_VERSION}"))
+        box.addSpacing(8)
+        desc = QLabel("Ferramentas de monitoramento, limpeza controlada, diagnóstico de conectividade e consulta ao Microsoft Defender.")
+        desc.setWordWrap(True)
+        box.addWidget(desc)
+        box.addSpacing(8)
+        link = QPushButton("Abrir repositório oficial no GitHub")
+        link.setObjectName("secondary")
+        link.clicked.connect(lambda: __import__("webbrowser").open("https://github.com/ZYysi/PC-MASTER-PRO"))
+        box.addWidget(link)
+        l.addWidget(card)
+        l.addStretch()
+        return w
+
     def refresh(self):
         if not psutil: return
         try:
             cpu=psutil.cpu_percent(interval=None)
             mem=psutil.virtual_memory()
             disk=psutil.disk_usage(os.environ.get("SystemDrive","C:") + "\\")
-            self.cpu.value.setText(f"{cpu:.0f}%"); self.cpu.detail.setText("Uso atual")
-            self.ram.value.setText(f"{mem.percent:.0f}%"); self.ram.detail.setText(f"{bytes_gb(mem.used)} usados de {bytes_gb(mem.total)}")
-            self.disk.value.setText(f"{disk.percent:.0f}%"); self.disk.detail.setText(f"{bytes_gb(disk.free)} livres")
+            self.cpu.value.setText(f"{cpu:.0f}%"); self.cpu.detail.setText("Uso atual"); self.cpu.progress.setValue(int(cpu))
+            self.ram.value.setText(f"{mem.percent:.0f}%"); self.ram.detail.setText(f"{bytes_gb(mem.used)} usados de {bytes_gb(mem.total)}"); self.ram.progress.setValue(int(mem.percent))
+            self.disk.value.setText(f"{disk.percent:.0f}%"); self.disk.detail.setText(f"{bytes_gb(disk.free)} livres"); self.disk.progress.setValue(int(disk.percent))
             up=time.time()-psutil.boot_time()
-            self.uptime.value.setText(f"{up/3600:.1f} h"); self.uptime.detail.setText("Desde a inicialização")
+            self.uptime.value.setText(f"{up/3600:.1f} h"); self.uptime.detail.setText("Desde a inicialização"); self.uptime.progress.setValue(min(100, int((up % 86400) / 864)))
         except Exception:
             pass
 
@@ -336,21 +504,37 @@ def main():
     app=QApplication(sys.argv)
     app.setStyle("Fusion")
     app.setStyleSheet("""
-      QWidget { background:#101722; color:#e8eef7; font-family:'Segoe UI'; font-size:10pt; }
-      #sidebar { background:#0b111a; border-right:1px solid #243244; }
-      #brand { color:#58b8ff; font-size:22pt; font-weight:800; }
-      #heading { font-size:23pt; font-weight:700; color:#f4f7fb; }
+      QWidget { background:#0b1220; color:#e8eef8; font-family:'Segoe UI'; font-size:10pt; }
+      #sidebar { background:#080e19; border-right:1px solid #1c2a3d; }
+      #brand { color:#58b8ff; font-size:22pt; font-weight:800; letter-spacing:1px; }
+      #sideCaption { color:#71839c; font-size:8pt; }
+      #eyebrow { color:#5daeff; font-size:8pt; font-weight:700; letter-spacing:1px; }
+      #versionPill { color:#8bcaff; background:#102a43; border:1px solid #1b4c72; border-radius:12px; padding:6px 11px; font-size:8pt; font-weight:700; }
+      #heading { font-size:24pt; font-weight:750; color:#f4f7fc; }
       #muted { color:#91a2b8; }
-      #metric { background:#182433; border:1px solid #293b50; border-radius:12px; padding:12px; }
-      #metricValue { font-size:24pt; font-weight:700; color:#63d6ad; }
-      #status { background:#143329; border:1px solid #23664e; border-radius:8px; padding:12px; color:#8be5bd; }
-      QPushButton { background:#223247; border:1px solid #344b66; border-radius:8px; padding:11px 14px; text-align:left; }
-      QPushButton:hover { background:#2b4059; }
-      QPushButton#nav { background:transparent; border:0; padding:12px; text-align:left; }
-      QPushButton#nav:hover { background:#1a2939; }
-      QPushButton#primary { background:#087e69; border:0; font-weight:700; text-align:center; padding:15px; }
-      QPushButton#primary:hover { background:#0a967d; }
-      QLineEdit, QTextEdit { background:#0c131d; border:1px solid #2b3d52; border-radius:7px; padding:9px; }
+      #hero { background:#11253a; border:1px solid #1c4567; border-radius:16px; }
+      #heroTitle { color:#f3f8ff; font-size:18pt; font-weight:700; }
+      #metric { background:#121e2e; border:1px solid #23364d; border-radius:14px; }
+      #metricValue { font-size:23pt; font-weight:750; color:#e8f4ff; }
+      QProgressBar#metricProgress { background:#243448; border:0; border-radius:3px; }
+      QProgressBar#metricProgress::chunk { background:#2698ed; border-radius:3px; }
+      #status { background:#102b27; border:1px solid #205a4b; border-radius:9px; padding:11px 14px; color:#7de0b4; font-weight:600; }
+      #panel { background:#121e2e; border:1px solid #26394f; border-radius:14px; }
+      #sectionTitle { color:#f3f7fc; font-size:13pt; font-weight:700; }
+      #nav { background:transparent; color:#a7b6ca; border:1px solid transparent; border-radius:9px; padding:12px 13px; text-align:left; font-weight:600; }
+      #nav:hover { background:#14253a; color:#eaf5ff; }
+      #nav[active="true"] { background:#123454; color:#78c6ff; border:1px solid #1d527b; }
+      QPushButton { background:#1a2a3e; color:#e5edf8; border:1px solid #30455f; border-radius:9px; padding:11px 14px; text-align:left; }
+      QPushButton:hover { background:#243b55; border-color:#3d668b; }
+      QPushButton#primary { background:#087eaa; border:1px solid #1399c9; color:white; font-weight:700; text-align:center; padding:13px 16px; }
+      QPushButton#primary:hover { background:#0b94c5; }
+      QPushButton#secondary { background:#172a40; border:1px solid #2a4a69; color:#b8ddfa; font-weight:650; text-align:center; padding:13px 16px; }
+      QPushButton#secondary:hover { background:#203c59; }
+      QLineEdit, QTextEdit { background:#0b1421; border:1px solid #2a3d54; border-radius:8px; padding:10px; selection-background-color:#12699b; }
+      QLineEdit:focus, QTextEdit:focus { border:1px solid #268dca; }
+      QScrollBar:vertical { background:#0b1421; width:9px; margin:0; }
+      QScrollBar::handle:vertical { background:#2b4059; border-radius:4px; min-height:25px; }
+      QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height:0; }
     """)
     win=MainWindow(); win.show()
     sys.exit(app.exec())
