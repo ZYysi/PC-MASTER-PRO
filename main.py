@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 APP_NAME = "PC MASTER PRO"
-APP_VERSION = "0.3.0"
+APP_VERSION = "0.4.0"
 GITHUB_REPO = "ZYysi/PC-MASTER-PRO"
 
 def run_command(args, timeout=15):
@@ -103,6 +103,7 @@ class MainWindow(QMainWindow):
             ("≡", "Registros", 5),
             ("⚙", "Configurações", 6),
             ("ⓘ", "Sobre", 7),
+            ("▦", "Ferramentas Windows", 8),
         ]
         for symbol, name, idx in nav:
             b = QPushButton(f"{symbol}    {name}")
@@ -146,6 +147,7 @@ class MainWindow(QMainWindow):
         self.pages.addWidget(self.logs_page())
         self.pages.addWidget(self.settings_page())
         self.pages.addWidget(self.about_page())
+        self.pages.addWidget(self.windows_tools_page())
         cl.addWidget(self.pages, 1)
         outer.addWidget(content, 1)
         self.setCentralWidget(shell)
@@ -223,52 +225,157 @@ class MainWindow(QMainWindow):
         l.addStretch()
         return w
 
+    def panel(self, title, description=""):
+        card = QFrame()
+        card.setObjectName("panel")
+        box = QVBoxLayout(card)
+        box.setContentsMargins(20, 18, 20, 18)
+        box.setSpacing(10)
+        heading = QLabel(title)
+        heading.setObjectName("sectionTitle")
+        box.addWidget(heading)
+        if description:
+            detail = QLabel(description)
+            detail.setObjectName("muted")
+            detail.setWordWrap(True)
+            box.addWidget(detail)
+        return card, box
+
     def optimization_page(self):
-        w=QWidget(); l=QVBoxLayout(w)
-        l.addWidget(self.heading("Otimização do PC", "Ferramentas de diagnóstico e limpeza controlada"))
-        l.addWidget(QLabel("Arquivos temporários do usuário"))
-        scan=QPushButton("Verificar espaço temporário"); scan.clicked.connect(self.scan_temp); l.addWidget(scan)
-        clean=QPushButton("Limpar arquivos temporários selecionados"); clean.clicked.connect(self.clean_temp); l.addWidget(clean)
-        l.addWidget(QLabel("A limpeza remove somente arquivos temporários antigos da pasta TEMP do usuário. Arquivos em uso serão ignorados."))
-        self.temp_result=QTextEdit(); self.temp_result.setReadOnly(True); self.temp_result.setMaximumHeight(170); l.addWidget(self.temp_result)
-        l.addWidget(QLabel("Programas de inicialização"))
-        startup=QPushButton("Abrir Gerenciador de Tarefas do Windows"); startup.clicked.connect(lambda: run_command(["taskmgr"])); l.addWidget(startup)
-        l.addStretch(); return w
+        w = QWidget()
+        l = QVBoxLayout(w)
+        l.setSpacing(14)
+        l.addWidget(self.heading("Otimização do PC", "Libere espaço e acesse ferramentas de manutenção com segurança."))
+        card, box = self.panel("Limpeza de arquivos temporários",
+            "Analise arquivos temporários antigos antes de decidir se deseja removê-los.")
+        scan = QPushButton("⌕   Verificar arquivos temporários")
+        scan.setObjectName("secondary")
+        scan.setCursor(Qt.PointingHandCursor)
+        scan.clicked.connect(self.scan_temp)
+        clean = QPushButton("♲   Limpar arquivos temporários")
+        clean.setObjectName("primary")
+        clean.setCursor(Qt.PointingHandCursor)
+        clean.clicked.connect(self.clean_temp)
+        box.addWidget(scan)
+        box.addWidget(clean)
+        self.temp_result = QTextEdit()
+        self.temp_result.setReadOnly(True)
+        self.temp_result.setMinimumHeight(105)
+        self.temp_result.setPlaceholderText("O resultado da análise ou limpeza aparecerá aqui.")
+        box.addWidget(self.temp_result)
+        l.addWidget(card)
+
+        startup_card, startup_box = self.panel("Inicialização do Windows",
+            "Gerencie aplicativos que iniciam com o Windows usando a ferramenta nativa do sistema.")
+        startup = QPushButton("Abrir Gerenciador de Tarefas")
+        startup.setCursor(Qt.PointingHandCursor)
+        startup.clicked.connect(lambda: run_command(["taskmgr"]))
+        startup_box.addWidget(startup)
+        l.addWidget(startup_card)
+        l.addStretch()
+        return w
 
     def network_page(self):
-        w=QWidget(); l=QVBoxLayout(w)
-        l.addWidget(self.heading("Internet e rede", "Testes básicos de conectividade"))
-        self.host=QLineEdit("1.1.1.1"); self.host.setPlaceholderText("Host ou endereço IP")
-        l.addWidget(QLabel("Destino para teste de latência")); l.addWidget(self.host)
-        b=QPushButton("Testar conexão"); b.clicked.connect(self.ping_test); l.addWidget(b)
-        self.net_result=QTextEdit(); self.net_result.setReadOnly(True); l.addWidget(self.net_result)
-        tip=QLabel("O teste mede conectividade e latência aproximada. Não altera DNS, IP ou adaptadores.")
-        tip.setObjectName("muted"); tip.setWordWrap(True); l.addWidget(tip); l.addStretch(); return w
+        w = QWidget()
+        l = QVBoxLayout(w)
+        l.setSpacing(14)
+        l.addWidget(self.heading("Internet e rede", "Teste a conectividade e observe a resposta de um destino."))
+        card, box = self.panel("Teste de conectividade",
+            "Informe um domínio ou endereço IP. O teste envia quatro solicitações de ping.")
+        self.host = QLineEdit("1.1.1.1")
+        self.host.setPlaceholderText("Ex.: 1.1.1.1 ou example.com")
+        box.addWidget(QLabel("Destino"))
+        box.addWidget(self.host)
+        b = QPushButton("⌁   Testar conexão")
+        b.setObjectName("primary")
+        b.setCursor(Qt.PointingHandCursor)
+        b.clicked.connect(self.ping_test)
+        box.addWidget(b)
+        self.net_result = QTextEdit()
+        self.net_result.setReadOnly(True)
+        self.net_result.setMinimumHeight(170)
+        self.net_result.setPlaceholderText("O resultado do teste aparecerá aqui.")
+        box.addWidget(self.net_result)
+        l.addWidget(card)
+        tip = QLabel("O teste mede conectividade e latência aproximada. Não altera DNS, IP ou adaptadores.")
+        tip.setObjectName("muted")
+        tip.setWordWrap(True)
+        l.addWidget(tip)
+        l.addStretch()
+        return w
 
     def security_page(self):
-        w=QWidget(); l=QVBoxLayout(w)
-        l.addWidget(self.heading("Segurança", "Consulta ao Microsoft Defender"))
-        b=QPushButton("Verificar estado do Microsoft Defender"); b.clicked.connect(self.defender_status); l.addWidget(b)
-        q=QPushButton("Solicitar verificação rápida"); q.clicked.connect(lambda: self.defender_scan("-ScanType QuickScan")); l.addWidget(q)
-        f=QPushButton("Solicitar verificação completa"); f.clicked.connect(lambda: self.defender_scan("-ScanType FullScan")); l.addWidget(f)
-        self.sec_result=QTextEdit(); self.sec_result.setReadOnly(True); l.addWidget(self.sec_result)
-        tip=QLabel("As verificações são solicitadas ao Microsoft Defender instalado no Windows. O PC MASTER PRO não é um antivírus independente.")
-        tip.setWordWrap(True); tip.setObjectName("muted"); l.addWidget(tip); l.addStretch(); return w
+        w = QWidget()
+        l = QVBoxLayout(w)
+        l.setSpacing(14)
+        l.addWidget(self.heading("Segurança e proteção", "Consulte e utilize o Microsoft Defender do Windows."))
+        card, box = self.panel("Microsoft Defender",
+            "O PC MASTER PRO utiliza o mecanismo de proteção já instalado no Windows.")
+        b = QPushButton("Verificar estado da proteção")
+        b.setObjectName("secondary")
+        b.setCursor(Qt.PointingHandCursor)
+        b.clicked.connect(self.defender_status)
+        q = QPushButton("Iniciar verificação rápida")
+        q.setObjectName("primary")
+        q.setCursor(Qt.PointingHandCursor)
+        q.clicked.connect(lambda: self.defender_scan("-ScanType QuickScan"))
+        f = QPushButton("Iniciar verificação completa")
+        f.setCursor(Qt.PointingHandCursor)
+        f.clicked.connect(lambda: self.defender_scan("-ScanType FullScan"))
+        box.addWidget(b)
+        box.addWidget(q)
+        box.addWidget(f)
+        self.sec_result = QTextEdit()
+        self.sec_result.setReadOnly(True)
+        self.sec_result.setMinimumHeight(180)
+        self.sec_result.setPlaceholderText("O estado e as respostas do Defender aparecerão aqui.")
+        box.addWidget(self.sec_result)
+        l.addWidget(card)
+        tip = QLabel("As verificações podem levar algum tempo e aumentar o uso do computador. O PC MASTER PRO não é um antivírus independente.")
+        tip.setObjectName("muted")
+        tip.setWordWrap(True)
+        l.addWidget(tip)
+        l.addStretch()
+        return w
 
     def scam_page(self):
-        w=QWidget(); l=QVBoxLayout(w)
-        l.addWidget(self.heading("SCAM GUARD", "Análise preliminar de sinais comuns de golpes"))
-        self.url=QLineEdit(); self.url.setPlaceholderText("Cole um endereço de site (URL)")
-        l.addWidget(self.url)
-        b=QPushButton("Analisar endereço"); b.clicked.connect(self.check_url); l.addWidget(b)
-        self.scam_result=QTextEdit(); self.scam_result.setReadOnly(True); l.addWidget(self.scam_result)
-        tip=QLabel("Análise heurística local. Não consulta listas globais de ameaças e não garante que um site seja seguro.")
-        tip.setWordWrap(True); tip.setObjectName("muted"); l.addWidget(tip); l.addStretch(); return w
+        w = QWidget()
+        l = QVBoxLayout(w)
+        l.setSpacing(14)
+        l.addWidget(self.heading("SCAM GUARD", "Analise sinais básicos que podem merecer atenção em um endereço."))
+        card, box = self.panel("Análise de endereço",
+            "Cole o endereço completo ou o domínio que deseja verificar.")
+        self.url = QLineEdit()
+        self.url.setPlaceholderText("https://exemplo.com")
+        box.addWidget(self.url)
+        b = QPushButton("⌕   Analisar endereço")
+        b.setObjectName("primary")
+        b.setCursor(Qt.PointingHandCursor)
+        b.clicked.connect(self.check_url)
+        box.addWidget(b)
+        self.scam_result = QTextEdit()
+        self.scam_result.setReadOnly(True)
+        self.scam_result.setMinimumHeight(180)
+        self.scam_result.setPlaceholderText("Os sinais encontrados serão apresentados aqui.")
+        box.addWidget(self.scam_result)
+        l.addWidget(card)
+        tip = QLabel("Análise heurística local. Não consulta listas globais de ameaças e não garante que um site seja seguro.")
+        tip.setObjectName("muted")
+        tip.setWordWrap(True)
+        l.addWidget(tip)
+        l.addStretch()
+        return w
 
     def logs_page(self):
-        w=QWidget(); l=QVBoxLayout(w)
-        l.addWidget(self.heading("Registros", "Histórico de ações realizadas pelo aplicativo"))
-        self.log_view=QTextEdit(); self.log_view.setReadOnly(True); l.addWidget(self.log_view)
+        w = QWidget()
+        l = QVBoxLayout(w)
+        l.addWidget(self.heading("Registros", "Histórico das ações executadas nesta sessão."))
+        card, box = self.panel("Atividade recente", "Mensagens de diagnóstico e operações realizadas pelo aplicativo.")
+        self.log_view = QTextEdit()
+        self.log_view.setReadOnly(True)
+        self.log_view.setPlaceholderText("As atividades aparecerão aqui conforme você utilizar o aplicativo.")
+        box.addWidget(self.log_view)
+        l.addWidget(card, 1)
         return w
 
     def settings_page(self):
@@ -323,6 +430,44 @@ class MainWindow(QMainWindow):
         l.addWidget(card)
         l.addStretch()
         return w
+
+    def windows_tools_page(self):
+        w = QWidget()
+        l = QVBoxLayout(w)
+        l.setSpacing(14)
+        l.addWidget(self.heading("Ferramentas do Windows", "Atalhos para utilitários oficiais do próprio sistema."))
+        items = [
+            ("Gerenciador de Tarefas", "Visualize processos, desempenho e aplicativos de inicialização.", ["taskmgr"]),
+            ("Limpeza de Disco", "Abra a ferramenta nativa de limpeza de armazenamento.", ["cleanmgr"]),
+            ("Painel de Controle", "Acesse configurações clássicas do Windows.", ["control"]),
+            ("Configurações do Windows", "Abra o aplicativo moderno de configurações.", ["explorer", "ms-settings:"]),
+            ("Windows Update", "Consulte atualizações e opções de atualização do Windows.", ["explorer", "ms-settings:windowsupdate"]),
+            ("Informações do Sistema", "Consulte os detalhes de hardware e software.", ["msinfo32"]),
+        ]
+        grid = QGridLayout()
+        grid.setSpacing(12)
+        for index, (name, description, command) in enumerate(items):
+            card, box = self.panel(name, description)
+            button = QPushButton("Abrir ferramenta")
+            button.setObjectName("secondary")
+            button.setCursor(Qt.PointingHandCursor)
+            button.clicked.connect(lambda checked=False, cmd=command: self.open_windows_tool(cmd))
+            box.addWidget(button)
+            grid.addWidget(card, index // 2, index % 2)
+        l.addLayout(grid)
+        l.addStretch()
+        return w
+
+    def open_windows_tool(self, command):
+        try:
+            if command[0] == "explorer":
+                os.startfile(command[1])
+            else:
+                subprocess.Popen(command, shell=False,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            self._log("Ferramenta do Windows aberta: " + " ".join(command))
+        except Exception as e:
+            QMessageBox.warning(self, "Não foi possível abrir", str(e))
 
     def refresh(self):
         if not psutil: return
@@ -521,6 +666,10 @@ def main():
       #status { background:#102b27; border:1px solid #205a4b; border-radius:9px; padding:11px 14px; color:#7de0b4; font-weight:600; }
       #panel { background:#121e2e; border:1px solid #26394f; border-radius:14px; }
       #sectionTitle { color:#f3f7fc; font-size:13pt; font-weight:700; }
+      #panel QLabel { background:transparent; }
+      #panel QPushButton { min-height:18px; }
+      QToolTip { background:#14253a; color:#e8f4ff; border:1px solid #315477; padding:6px; }
+      QProgressBar#metricProgress::chunk { background:#27a5f2; border-radius:3px; }
       #nav { background:transparent; color:#a7b6ca; border:1px solid transparent; border-radius:9px; padding:12px 13px; text-align:left; font-weight:600; }
       #nav:hover { background:#14253a; color:#eaf5ff; }
       #nav[active="true"] { background:#123454; color:#78c6ff; border:1px solid #1d527b; }
