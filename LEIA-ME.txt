@@ -1,0 +1,33 @@
+PC MASTER PRO — protótipo inicial para Windows 10/11 64 bits
+
+IMPORTANTE
+Este pacote contém uma primeira versão funcional de demonstração, não um produto final certificado.
+O executável Windows ainda precisa ser compilado e testado em um computador Windows.
+
+COMO GERAR O EXE
+1. Instale Python 3.11 ou superior no Windows (marque "Add Python to PATH").
+2. Extraia esta pasta.
+3. Dê duplo clique em BUILD_WINDOWS.bat.
+4. Aguarde a instalação das dependências e a compilação.
+5. O arquivo será criado em dist\PC_MASTER_PRO.exe.
+
+RECURSOS IMPLEMENTADOS NESTA VERSÃO
+- Painel com CPU, RAM, disco e tempo ligado.
+- Análise básica do sistema.
+- Análise e limpeza confirmada de arquivos antigos da pasta TEMP do usuário.
+- Teste básico de conectividade por ping.
+- Consulta e solicitação de verificação pelo Microsoft Defender.
+- Análise heurística local de URLs.
+- Registro de operações.
+
+LIMITAÇÕES
+- Não é antivírus independente.
+- O SCAM GUARD é heurístico e não consulta bases externas de reputação.
+- Não inclui ainda teste real de velocidade de download/upload.
+- Temperaturas e SMART dependem de suporte de hardware e ainda não estão implementados.
+- Não executa otimizações agressivas, alterações de registro ou ajustes de rede automáticos.
+- Algumas funções do Defender dependem das permissões e da configuração do Windows.
+
+SEGURANÇA
+A limpeza TEMP solicita confirmação e ignora arquivos que o Windows não permite remover.
+A análise não altera configurações.

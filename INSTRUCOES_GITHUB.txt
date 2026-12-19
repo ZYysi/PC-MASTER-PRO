@@ -1,0 +1,26 @@
+COMO GERAR O PC_MASTER_PRO.EXE PELO GITHUB
+
+1. Entre em https://github.com e faça login.
+2. Clique no + no canto superior direito e escolha New repository.
+3. Nome: PC-MASTER-PRO
+4. Marque Public ou Private (qualquer um funciona).
+5. Clique em Create repository.
+6. Na página do repositório, clique em Add file > Upload files.
+7. Extraia este ZIP no seu computador e envie TODO o conteúdo da pasta
+   (incluindo main.py, requirements.txt e a pasta .github).
+   Importante: a pasta .github precisa estar na raiz do repositório.
+8. Clique em Commit changes.
+9. Abra a aba Actions.
+10. Se pedir para habilitar workflows, aceite.
+11. Aguarde o workflow "Build PC MASTER PRO for Windows" terminar com marca verde.
+12. Clique na execução concluída.
+13. Na parte Artifacts, baixe "PC_MASTER_PRO-Windows".
+14. Extraia o ZIP baixado. Dentro estará PC_MASTER_PRO.exe.
+
+Se houver falha:
+- Abra a execução vermelha na aba Actions.
+- Clique na etapa que ficou vermelha e copie a mensagem de erro para o ChatGPT.
+
+NOTA:
+Este processo compila o protótipo atual em um runner Windows do GitHub.
+A compilação não equivale a uma validação completa em vários computadores Windows.
