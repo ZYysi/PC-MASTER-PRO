@@ -1,4 +1,4 @@
-import sys, os, platform, shutil, subprocess, socket, time, json, tempfile, urllib.request, urllib.error, re
+import sys, os, platform, shutil, subprocess, socket, time, json, tempfile, urllib.request, urllib.error, re, ctypes
 from pathlib import Path
 from datetime import datetime
 
@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 APP_NAME = "PC MASTER PRO"
-APP_VERSION = "0.4.0"
+APP_VERSION = "0.5.0"
 GITHUB_REPO = "ZYysi/PC-MASTER-PRO"
 
 def run_command(args, timeout=15):
@@ -245,35 +245,117 @@ class MainWindow(QMainWindow):
         w = QWidget()
         l = QVBoxLayout(w)
         l.setSpacing(14)
-        l.addWidget(self.heading("Otimização do PC", "Libere espaço e acesse ferramentas de manutenção com segurança."))
-        card, box = self.panel("Limpeza de arquivos temporários",
-            "Analise arquivos temporários antigos antes de decidir se deseja removê-los.")
-        scan = QPushButton("⌕   Verificar arquivos temporários")
-        scan.setObjectName("secondary")
-        scan.setCursor(Qt.PointingHandCursor)
-        scan.clicked.connect(self.scan_temp)
-        clean = QPushButton("♲   Limpar arquivos temporários")
-        clean.setObjectName("primary")
-        clean.setCursor(Qt.PointingHandCursor)
-        clean.clicked.connect(self.clean_temp)
-        box.addWidget(scan)
-        box.addWidget(clean)
-        self.temp_result = QTextEdit()
-        self.temp_result.setReadOnly(True)
-        self.temp_result.setMinimumHeight(105)
-        self.temp_result.setPlaceholderText("O resultado da análise ou limpeza aparecerá aqui.")
-        box.addWidget(self.temp_result)
-        l.addWidget(card)
+        l.addWidget(self.heading("Central de otimização", "Analise o computador e execute manutenções seguras com sua confirmação."))
 
-        startup_card, startup_box = self.panel("Inicialização do Windows",
-            "Gerencie aplicativos que iniciam com o Windows usando a ferramenta nativa do sistema.")
-        startup = QPushButton("Abrir Gerenciador de Tarefas")
-        startup.setCursor(Qt.PointingHandCursor)
-        startup.clicked.connect(lambda: run_command(["taskmgr"]))
-        startup_box.addWidget(startup)
-        l.addWidget(startup_card)
+        disk_card, disk_box = self.panel("Limpeza e armazenamento",
+            "Analise o espaço dos discos, remova temporários antigos e acesse as ferramentas oficiais de limpeza do Windows.")
+        disk_actions = QGridLayout()
+        disk_actions.setSpacing(10)
+        scan_disk = QPushButton("Analisar discos")
+        scan_disk.setObjectName("secondary")
+        scan_disk.clicked.connect(self.analyze_disks)
+        scan_temp = QPushButton("Verificar temporários")
+        scan_temp.setObjectName("secondary")
+        scan_temp.clicked.connect(self.scan_temp)
+        clean_temp = QPushButton("Limpar temporários antigos")
+        clean_temp.setObjectName("primary")
+        clean_temp.clicked.connect(self.clean_temp)
+        cleanmgr = QPushButton("Limpeza de Disco do Windows")
+        cleanmgr.clicked.connect(lambda: self.open_windows_tool(["cleanmgr"]))
+        storage = QPushButton("Sensor de Armazenamento")
+        storage.clicked.connect(lambda: self.open_windows_tool(["explorer", "ms-settings:storagesense"]))
+        drive_opt = QPushButton("Otimizar e desfragmentar unidades")
+        drive_opt.clicked.connect(lambda: self.open_windows_tool(["dfrgui"]))
+        disk_actions.addWidget(scan_disk, 0, 0)
+        disk_actions.addWidget(scan_temp, 0, 1)
+        disk_actions.addWidget(clean_temp, 1, 0)
+        disk_actions.addWidget(cleanmgr, 1, 1)
+        disk_actions.addWidget(storage, 2, 0)
+        disk_actions.addWidget(drive_opt, 2, 1)
+        disk_box.addLayout(disk_actions)
+        self.disk_result = QTextEdit()
+        self.disk_result.setReadOnly(True)
+        self.disk_result.setMinimumHeight(115)
+        self.disk_result.setPlaceholderText("O espaço dos discos e o resultado da limpeza aparecerão aqui.")
+        disk_box.addWidget(self.disk_result)
+        l.addWidget(disk_card)
+
+        ram_card, ram_box = self.panel("Memória RAM e desempenho",
+            "Identifique os aplicativos que mais consomem memória. O Windows gerencia a RAM automaticamente; encerrar processos essenciais à força pode causar falhas.")
+        ram_actions = QHBoxLayout()
+        ram_scan = QPushButton("Analisar uso da RAM")
+        ram_scan.setObjectName("primary")
+        ram_scan.clicked.connect(self.analyze_ram)
+        taskmgr = QPushButton("Gerenciador de Tarefas")
+        taskmgr.setObjectName("secondary")
+        taskmgr.clicked.connect(lambda: self.open_windows_tool(["taskmgr"]))
+        ram_actions.addWidget(ram_scan)
+        ram_actions.addWidget(taskmgr)
+        ram_box.addLayout(ram_actions)
+        self.ram_result = QTextEdit()
+        self.ram_result.setReadOnly(True)
+        self.ram_result.setMinimumHeight(150)
+        self.ram_result.setPlaceholderText("O consumo de RAM e os processos mais pesados aparecerão aqui.")
+        ram_box.addWidget(self.ram_result)
+        l.addWidget(ram_card)
+
+        advice = QLabel("Importante: o PC MASTER PRO não força a liberação de RAM nem encerra processos automaticamente. Feche apenas aplicativos que você reconhece e não está usando. Em SSDs, use a otimização do Windows (TRIM), não ferramentas de desfragmentação de terceiros.")
+        advice.setObjectName("muted")
+        advice.setWordWrap(True)
+        l.addWidget(advice)
         l.addStretch()
         return w
+
+    def analyze_disks(self):
+        if not psutil:
+            self.disk_result.setPlainText("A biblioteca de monitoramento não está disponível.")
+            return
+        lines = ["ANÁLISE DOS DISCOS", ""]
+        seen = set()
+        for part in psutil.disk_partitions(all=False):
+            mount = part.mountpoint
+            if mount in seen:
+                continue
+            seen.add(mount)
+            try:
+                usage = psutil.disk_usage(mount)
+                lines.append(f"Unidade: {mount}  |  Formato: {part.fstype or 'não identificado'}")
+                lines.append(f"Total: {bytes_gb(usage.total)}  |  Usado: {bytes_gb(usage.used)}  |  Livre: {bytes_gb(usage.free)}  |  Ocupação: {usage.percent:.1f}%")
+                if usage.percent >= 90:
+                    lines.append("Atenção: pouco espaço livre. Revise arquivos grandes e temporários.")
+                lines.append("")
+            except (PermissionError, OSError):
+                continue
+        self.disk_result.setPlainText("\\n".join(lines) if len(lines) > 2 else "Nenhuma unidade acessível foi encontrada.")
+        self._log("Análise de espaço em disco executada.")
+
+    def analyze_ram(self):
+        if not psutil:
+            self.ram_result.setPlainText("A biblioteca de monitoramento não está disponível.")
+            return
+        mem = psutil.virtual_memory()
+        lines = [
+            "ANÁLISE DA MEMÓRIA RAM",
+            f"Total: {bytes_gb(mem.total)}",
+            f"Em uso: {bytes_gb(mem.used)} ({mem.percent:.1f}%)",
+            f"Disponível: {bytes_gb(mem.available)}",
+            f"Memória comprometida/arquivo de paginação: {bytes_gb(psutil.swap_memory().used)} usados",
+            "",
+            "PROCESSOS COM MAIOR CONSUMO DE RAM:"
+        ]
+        processes = []
+        for proc in psutil.process_iter(["pid", "name", "memory_info"]):
+            try:
+                info = proc.info
+                rss = info["memory_info"].rss if info.get("memory_info") else 0
+                processes.append((rss, info.get("name") or "Processo desconhecido", info.get("pid", "?")))
+            except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
+                continue
+        for rss, name, pid in sorted(processes, reverse=True)[:8]:
+            lines.append(f"• {name} (PID {pid}): {bytes_gb(rss)}")
+        lines += ["", "Dica: se a RAM estiver muito ocupada, salve seu trabalho e feche pelo Gerenciador de Tarefas somente os aplicativos que reconhecer e não estiver usando."]
+        self.ram_result.setPlainText("\\n".join(lines))
+        self._log(f"Análise de RAM executada: {mem.percent:.1f}% em uso.")
 
     def network_page(self):
         w = QWidget()
