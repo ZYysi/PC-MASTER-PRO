@@ -232,7 +232,7 @@ class MainWindow(QMainWindow):
 
         latest = str(release.get("tag_name", "")).lstrip("vV")
         def version_key(value):
-            parts = re.findall(r"\\d+", value)
+            parts = re.findall(r"\d+", value)
             return tuple(int(x) for x in parts[:4]) if parts else (0,)
         if version_key(latest) <= version_key(APP_VERSION):
             QMessageBox.information(self, "Atualizações", f"Você já está usando a versão mais recente (v{APP_VERSION}).")
