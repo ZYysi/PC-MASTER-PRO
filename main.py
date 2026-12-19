@@ -15,8 +15,8 @@ from PySide6.QtWidgets import (
     QLineEdit, QGridLayout
 )
 
-APP_NAME = "PC MASTER PRO"
-APP_VERSION = "0.5.0"
+APP_NAME = "ZYysi Optimizer"
+APP_VERSION = "0.6.0"
 GITHUB_REPO = "ZYysi/PC-MASTER-PRO"
 
 def run_command(args, timeout=15):
@@ -115,7 +115,7 @@ class MainWindow(QMainWindow):
             sl.addWidget(b)
 
         sl.addStretch()
-        foot = QLabel(f"PC MASTER PRO  •  v{APP_VERSION}\nManutenção inteligente para Windows")
+        foot = QLabel(f"ZYysi Optimizer  •  v{APP_VERSION}\nManutenção inteligente para Windows")
         foot.setObjectName("sideCaption")
         foot.setWordWrap(True)
         sl.addWidget(foot)
@@ -299,7 +299,7 @@ class MainWindow(QMainWindow):
         ram_box.addWidget(self.ram_result)
         l.addWidget(ram_card)
 
-        advice = QLabel("Importante: o PC MASTER PRO não força a liberação de RAM nem encerra processos automaticamente. Feche apenas aplicativos que você reconhece e não está usando. Em SSDs, use a otimização do Windows (TRIM), não ferramentas de desfragmentação de terceiros.")
+        advice = QLabel("Importante: o ZYysi Optimizer não força a liberação de RAM nem encerra processos automaticamente. Feche apenas aplicativos que você reconhece e não está usando. Em SSDs, use a otimização do Windows (TRIM), não ferramentas de desfragmentação de terceiros.")
         advice.setObjectName("muted")
         advice.setWordWrap(True)
         l.addWidget(advice)
@@ -392,7 +392,7 @@ class MainWindow(QMainWindow):
         l.setSpacing(14)
         l.addWidget(self.heading("Segurança e proteção", "Consulte e utilize o Microsoft Defender do Windows."))
         card, box = self.panel("Microsoft Defender",
-            "O PC MASTER PRO utiliza o mecanismo de proteção já instalado no Windows.")
+            "O ZYysi Optimizer utiliza o mecanismo de proteção já instalado no Windows.")
         b = QPushButton("Verificar estado da proteção")
         b.setObjectName("secondary")
         b.setCursor(Qt.PointingHandCursor)
@@ -413,7 +413,7 @@ class MainWindow(QMainWindow):
         self.sec_result.setPlaceholderText("O estado e as respostas do Defender aparecerão aqui.")
         box.addWidget(self.sec_result)
         l.addWidget(card)
-        tip = QLabel("As verificações podem levar algum tempo e aumentar o uso do computador. O PC MASTER PRO não é um antivírus independente.")
+        tip = QLabel("As verificações podem levar algum tempo e aumentar o uso do computador. O ZYysi Optimizer não é um antivírus independente.")
         tip.setObjectName("muted")
         tip.setWordWrap(True)
         l.addWidget(tip)
@@ -471,7 +471,7 @@ class MainWindow(QMainWindow):
         title = QLabel("Atualizações")
         title.setObjectName("sectionTitle")
         box.addWidget(title)
-        box.addWidget(QLabel("Mantenha o PC MASTER PRO atualizado para receber melhorias e correções."))
+        box.addWidget(QLabel("Mantenha o ZYysi Optimizer atualizado para receber melhorias e correções."))
         update = QPushButton("↻   Verificar atualizações")
         update.setObjectName("primary")
         update.clicked.connect(self.check_updates)
@@ -491,12 +491,12 @@ class MainWindow(QMainWindow):
     def about_page(self):
         w = QWidget()
         l = QVBoxLayout(w)
-        l.addWidget(self.heading("Sobre o PC MASTER PRO", "Uma central simples para manutenção e diagnóstico do Windows."))
+        l.addWidget(self.heading("Sobre o ZYysi Optimizer", "Uma central simples para manutenção e diagnóstico do Windows."))
         card = QFrame()
         card.setObjectName("panel")
         box = QVBoxLayout(card)
         box.setContentsMargins(24, 22, 24, 22)
-        logo = QLabel("PC MASTER PRO")
+        logo = QLabel("ZYysi Optimizer")
         logo.setObjectName("brand")
         box.addWidget(logo)
         box.addWidget(QLabel(f"Versão {APP_VERSION}"))
@@ -611,7 +611,7 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, "Atualizações", "A verificação e instalação automática funcionam na versão executável do Windows.")
             return
         url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-        request = urllib.request.Request(url, headers={"User-Agent": "PC-MASTER-PRO-Updater", "Accept": "application/vnd.github+json"})
+        request = urllib.request.Request(url, headers={"User-Agent": "ZYysi-Optimizer-Updater", "Accept": "application/vnd.github+json"})
         try:
             with urllib.request.urlopen(request, timeout=20) as response:
                 release = json.loads(response.read().decode("utf-8"))
@@ -648,7 +648,7 @@ class MainWindow(QMainWindow):
         try:
             target = Path(sys.executable).resolve()
             new_file = Path(tempfile.gettempdir()) / "PC_MASTER_PRO_update.exe"
-            download_request = urllib.request.Request(asset["browser_download_url"], headers={"User-Agent": "PC-MASTER-PRO-Updater"})
+            download_request = urllib.request.Request(asset["browser_download_url"], headers={"User-Agent": "ZYysi-Optimizer-Updater"})
             with urllib.request.urlopen(download_request, timeout=60) as response, open(new_file, "wb") as output:
                 shutil.copyfileobj(response, output)
             if not new_file.exists() or new_file.stat().st_size < 1_000_000:
