@@ -1,4 +1,4 @@
-import sys, os, platform, shutil, subprocess, socket, time, json, tempfile
+import sys, os, platform, shutil, subprocess, socket, time, json, tempfile, urllib.request, urllib.error, re
 from pathlib import Path
 from datetime import datetime
 
@@ -16,6 +16,8 @@ from PySide6.QtWidgets import (
 )
 
 APP_NAME = "PC MASTER PRO"
+APP_VERSION = "0.2.0"
+GITHUB_REPO = "ZYysi/PC-MASTER-PRO"
 
 def run_command(args, timeout=15):
     try:
@@ -68,7 +70,7 @@ class MainWindow(QMainWindow):
             b.clicked.connect(lambda checked=False, i=idx: self.pages.setCurrentIndex(i))
             sl.addWidget(b)
         sl.addStretch()
-        sl.addWidget(QLabel("Manutenção segura • v0.1", objectName="muted"))
+        sl.addWidget(QLabel(f"Manutenção segura • v{APP_VERSION}", objectName="muted"))
         outer.addWidget(side)
         content = QWidget(); cl = QVBoxLayout(content); cl.setContentsMargins(26,22,26,22)
         self.pages.addWidget(self.dashboard_page())
@@ -99,6 +101,9 @@ class MainWindow(QMainWindow):
         l.addWidget(self.health)
         btn=QPushButton("ANALISAR MEU PC"); btn.setObjectName("primary"); btn.clicked.connect(self.analyze)
         l.addWidget(btn)
+        update_btn=QPushButton("VERIFICAR ATUALIZAÇÕES")
+        update_btn.clicked.connect(self.check_updates)
+        l.addWidget(update_btn)
         note=QLabel("A análise é somente de leitura. Nenhuma alteração ou exclusão será feita sem sua confirmação.")
         note.setWordWrap(True); note.setObjectName("muted"); l.addWidget(note); l.addStretch()
         return w
@@ -205,6 +210,81 @@ class MainWindow(QMainWindow):
             except OSError: pass
         self.temp_result.setPlainText(f"Arquivos removidos: {removed}\nEspaço liberado: {bytes_gb(total)}")
         self._log(f"Limpeza TEMP: {removed} arquivos, {bytes_gb(total)} liberados.")
+
+    def check_updates(self):
+        if not getattr(sys, "frozen", False):
+            QMessageBox.information(self, "Atualizações", "A verificação e instalação automática funcionam na versão executável do Windows.")
+            return
+        url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+        request = urllib.request.Request(url, headers={"User-Agent": "PC-MASTER-PRO-Updater", "Accept": "application/vnd.github+json"})
+        try:
+            with urllib.request.urlopen(request, timeout=20) as response:
+                release = json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                QMessageBox.information(self, "Atualizações", "Ainda não há uma versão publicada no GitHub. Tente novamente mais tarde.")
+            else:
+                QMessageBox.warning(self, "Atualizações", f"Não foi possível consultar as atualizações (HTTP {e.code}).")
+            return
+        except Exception as e:
+            QMessageBox.warning(self, "Atualizações", f"Falha ao consultar o GitHub: {e}")
+            return
+
+        latest = str(release.get("tag_name", "")).lstrip("vV")
+        def version_key(value):
+            parts = re.findall(r"\\d+", value)
+            return tuple(int(x) for x in parts[:4]) if parts else (0,)
+        if version_key(latest) <= version_key(APP_VERSION):
+            QMessageBox.information(self, "Atualizações", f"Você já está usando a versão mais recente (v{APP_VERSION}).")
+            return
+
+        asset = next((a for a in release.get("assets", []) if a.get("name") == "PC_MASTER_PRO.exe"), None)
+        if not asset or not asset.get("browser_download_url"):
+            QMessageBox.warning(self, "Atualizações", "A versão mais recente não contém o executável esperado. Tente novamente mais tarde.")
+            return
+        answer = QMessageBox.question(
+            self, "Atualização disponível",
+            f"Nova versão v{latest} disponível.\nVersão instalada: v{APP_VERSION}\n\nDeseja baixar e instalar agora?",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes
+        )
+        if answer != QMessageBox.Yes:
+            return
+
+        try:
+            target = Path(sys.executable).resolve()
+            new_file = Path(tempfile.gettempdir()) / "PC_MASTER_PRO_update.exe"
+            download_request = urllib.request.Request(asset["browser_download_url"], headers={"User-Agent": "PC-MASTER-PRO-Updater"})
+            with urllib.request.urlopen(download_request, timeout=60) as response, open(new_file, "wb") as output:
+                shutil.copyfileobj(response, output)
+            if not new_file.exists() or new_file.stat().st_size < 1_000_000:
+                raise RuntimeError("O arquivo baixado parece incompleto.")
+            script = Path(tempfile.gettempdir()) / "pc_master_pro_update.bat"
+            target_q = str(target).replace('"', '')
+            new_q = str(new_file).replace('"', '')
+            script.write_text(
+                '@echo off\\r\\n'
+                'setlocal\\r\\n'
+                'set "TARGET=' + target_q + '"\\r\\n'
+                'set "NEW=' + new_q + '"\\r\\n'
+                'set "BACKUP=%TARGET%.old"\\r\\n'
+                'timeout /t 2 /nobreak >nul\\r\\n'
+                'copy /y "%TARGET%" "%BACKUP%" >nul 2>&1\\r\\n'
+                'move /y "%NEW%" "%TARGET%" >nul\\r\\n'
+                'if errorlevel 1 (\\r\\n'
+                '  copy /y "%BACKUP%" "%TARGET%" >nul 2>&1\\r\\n'
+                '  start "" "%TARGET%"\\r\\n'
+                '  exit /b 1\\r\\n'
+                ')\\r\\n'
+                'del "%BACKUP%" >nul 2>&1\\r\\n'
+                'start "" "%TARGET%"\\r\\n'
+                'del "%~f0"\\r\\n',
+                encoding="ascii"
+            )
+            os.startfile(str(script))
+            self._log(f"Atualização para v{latest} iniciada.")
+            QApplication.instance().quit()
+        except Exception as e:
+            QMessageBox.critical(self, "Falha na atualização", f"Não foi possível instalar a atualização.\n\n{e}\n\nSe o aplicativo estiver em uma pasta protegida do Windows, mova-o para uma pasta onde você tenha permissão e tente novamente.")
 
     def ping_test(self):
         host=self.host.text().strip()
